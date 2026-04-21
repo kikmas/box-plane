@@ -2,6 +2,7 @@
 <html lang="ja">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>3D Box Designer</title>
     <link rel="stylesheet" href="style.css">
 </head>
@@ -9,19 +10,19 @@
     <div id="ui-panel">
         <h2>Box Parameters</h2>
         <div class="control-group">
-            <label>Width (W)</label>
+            <label>Width (W) mm</label>
             <input type="range" id="width" min="50" max="300" value="150">
         </div>
         <div class="control-group">
-            <label>Depth (D)</label>
+            <label>Depth (D) mm</label>
             <input type="range" id="depth" min="50" max="300" value="150">
         </div>
         <div class="control-group">
-            <label>Height (H)</label>
+            <label>Height (H) mm</label>
             <input type="range" id="height" min="20" max="200" value="100">
         </div>
         <div class="control-group">
-            <label>Thickness</label>
+            <label>Thickness mm</label>
             <input type="range" id="thickness" min="2" max="20" value="5">
         </div>
         <div class="control-group">
@@ -33,16 +34,19 @@
             <input type="range" id="angle" min="0" max="150" value="0">
         </div>
     </div>
+
     <div id="canvas-container"></div>
 
+    <script async src="https://unpkg.com/es-module-shims@1.8.0/dist/es-module-shims.js"></script>
     <script type="importmap">
     {
         "imports": {
-            "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
-            "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+            "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+            "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
         }
     }
     </script>
+
     <script type="module" src="script.js"></script>
 </body>
 </html>
