@@ -3,16 +3,17 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>3D Box Designer - Precise Outer Edge Joint</title>
+    <title>3D Box Designer - Custom Mouse Controls</title>
     <style>
         body { margin: 0; overflow: hidden; font-family: sans-serif; display: flex; background: #f0f0f0; }
-        #ui-panel { width: 320px; height: 100vh; background: #fff; border-right: 1px solid #333; padding: 20px; box-sizing: border-box; z-index: 10; overflow-y: auto; }
+        #ui-panel { width: 340px; height: 100vh; background: #fff; border-right: 1px solid #333; padding: 20px; box-sizing: border-box; z-index: 10; overflow-y: auto; }
         .control-group { margin-bottom: 15px; }
         h2 { font-size: 1.1rem; border-bottom: 2px solid #333; padding-bottom: 8px; margin-top: 0; }
+        h3 { font-size: 0.9rem; margin: 20px 0 10px; color: #333; background: #eee; padding: 5px; }
         label { display: block; font-size: 11px; margin-bottom: 5px; color: #555; font-weight: bold; }
-        input[type="range"] { width: 100%; cursor: pointer; }
+        input[type="range"], select { width: 100%; cursor: pointer; margin-bottom: 5px; }
         #canvas-container { flex-grow: 1; height: 100vh; }
-        .info-card { background: #eee; padding: 10px; margin-bottom: 15px; border-radius: 4px; font-size: 12px; }
+        .info-card { background: #f8f8f8; padding: 10px; margin-bottom: 15px; border-radius: 4px; font-size: 12px; border: 1px solid #ddd; }
         .info-val { font-family: monospace; font-weight: bold; float: right; }
         hr { border: 0; border-top: 1px solid #ccc; margin: 20px 0; }
     </style>
@@ -30,16 +31,36 @@
         <div class="control-group"><label>奥行 (Depth)</label><input type="range" id="depth" min="50" max="500" value="150"></div>
         <div class="control-group"><label>高さ (Height)</label><input type="range" id="height" min="20" max="400" value="100"></div>
         <div class="control-group"><label>板厚 (Thickness)</label><input type="range" id="thickness" min="1" max="30" value="10"></div>
-        <div class="control-group"><label>蓋の比率 (Lid Ratio)</label><input type="range" id="lidRatio" min="0.1" max="0.9" step="0.01" value="0.5"></div>
         
         <hr>
+        <div class="control-group"><label>蓋の持ち上げ (Y Offset)</label><input type="range" id="yOffset" min="0" max="300" value="0"></div>
+        <div class="control-group"><label>開閉角度 (Open Angle)</label><input type="range" id="angle" min="0" max="180" value="45"></div>
+
+        <h3>Mouse Control Mapping</h3>
         <div class="control-group">
-            <label>蓋の持ち上げ (Y Offset) [0で密着]</label>
-            <input type="range" id="yOffset" min="0" max="300" value="0">
+            <label>左ドラッグ (Left Click)</label>
+            <select id="mouseLeft">
+                <option value="ROTATE" selected>回転 (Rotate)</option>
+                <option value="PAN">移動 (Pan)</option>
+                <option value="NONE">なし</option>
+            </select>
         </div>
         <div class="control-group">
-            <label>開閉角度 (Open Angle)</label>
-            <input type="range" id="angle" min="0" max="180" value="45">
+            <label>中ドラッグ (Middle Click / Wheel)</label>
+            <select id="mouseMiddle">
+                <option value="ROTATE">回転 (Rotate)</option>
+                <option value="PAN" selected>移動 (Pan)</option>
+                <option value="NONE">なし</option>
+            </select>
+        </div>
+        <div class="control-group">
+            <label>右ドラッグ (Right Click)</label>
+            <select id="mouseRight">
+                <option value="ROTATE">回転 (Rotate)</option>
+                <option value="PAN">移動 (Pan)</option>
+                <option value="ZOOM" selected>ズーム (Zoom)</option>
+                <option value="NONE">なし</option>
+            </select>
         </div>
     </div>
     <div id="canvas-container"></div>
@@ -76,8 +97,10 @@
             renderer.setSize(container.clientWidth, container.clientHeight);
             container.appendChild(renderer.domElement);
 
+            // コントロールの初期化
             controls = new OrbitControls(camera, renderer.domElement);
             controls.enableDamping = true;
+            updateMouseMapping(); // 初期のマウス割り当て適用
             
             scene.add(new THREE.AmbientLight(0xffffff, 1.0));
             scene.add(new THREE.GridHelper(1000, 20));
@@ -88,6 +111,20 @@
             window.addEventListener('resize', onWindowResize);
         }
 
+        function updateMouseMapping() {
+            const left = document.getElementById('mouseLeft').value;
+            const middle = document.getElementById('mouseMiddle').value;
+            const right = document.getElementById('mouseRight').value;
+
+            // OrbitControlsのmouseButtons設定
+            // THREE.MOUSE.ROTATE / PAN / DOLLY (ZOOM)
+            controls.mouseButtons = {
+                LEFT: THREE.MOUSE[left] === undefined ? null : THREE.MOUSE[left === 'ZOOM' ? 'DOLLY' : left],
+                MIDDLE: THREE.MOUSE[middle] === undefined ? null : THREE.MOUSE[middle === 'ZOOM' ? 'DOLLY' : middle],
+                RIGHT: THREE.MOUSE[right] === undefined ? null : THREE.MOUSE[right === 'ZOOM' ? 'DOLLY' : right]
+            };
+        }
+
         function createBox() {
             if(boxBottom) scene.remove(boxBottom);
             if(hingeGroup) scene.remove(hingeGroup);
@@ -95,30 +132,19 @@
             const bH = params.h * (1 - params.ratio);
             const lH = params.h * params.ratio;
 
-            // --- 下箱（身） ---
             boxBottom = createWireBox(params.w, params.d, bH, params.t);
-            // boxBottomの原点は中心なので、底面をY=0に合わせる場合は bH/2 オフセット
             boxBottom.position.y = bH / 2;
             scene.add(boxBottom);
 
-            // --- ヒンジグループ（回転軸） ---
             hingeGroup = new THREE.Group();
-            
-            // 回転軸を「背面パネルの【外面】上端エッジ」に設定
-            // Y: 下箱の高さ(bH) + オフセット(yOff)
-            // Z: 奥行の半分をマイナス（背面側）へ
+            // 背面パネルの【外面】上端エッジに軸を配置
             hingeGroup.position.set(0, bH + params.yOff, -params.d/2);
 
-            // --- 上蓋 ---
             const boxLid = createWireBox(params.w, params.d, lH, params.t);
-            
-            // 蓋を反転させ、蓋の「背面パネルの【外面】下端エッジ」をhingeGroupの原点に合わせる
             boxLid.rotation.x = Math.PI;
-            // 蓋のローカル座標での中心から、高さの半分(lH/2)上げ、奥行の半分(d/2)手前に戻す
-            boxLid.position.set(0, lH/2, params.d/2);
+            boxLid.position.set(0, lH/2, params.d/2); // 外面エッジが(0,0,0)に重なるオフセット
             
             hingeGroup.add(boxLid);
-            // 回転（Fusion 360同様、マイナス値で外側へ開く）
             hingeGroup.rotation.x = -params.angle * (Math.PI / 180);
             scene.add(hingeGroup);
         }
@@ -126,21 +152,15 @@
         function createWireBox(w, d, h, t) {
             const group = new THREE.Group();
             const mat = new THREE.MeshBasicMaterial({ 
-                color: 0x000000, 
-                wireframe: true,
-                transparent: true,
-                opacity: 0.5 
+                color: 0x000000, wireframe: true, transparent: true, opacity: 0.5 
             });
-
-            // 板厚を考慮した5面構造
             const parts = [
-                {s: [w, t, d], p: [0, -h/2 + t/2, 0]}, // 底面板
-                {s: [w, h, t], p: [0, 0, d/2 - t/2]},  // 前面板
-                {s: [w, h, t], p: [0, 0, -d/2 + t/2]}, // 背面板
-                {s: [t, h, d], p: [-w/2 + t/2, 0, 0]}, // 左面板
-                {s: [t, h, d], p: [w/2 - t/2, 0, 0]}   // 右面板
+                {s: [w, t, d], p: [0, -h/2 + t/2, 0]},
+                {s: [w, h, t], p: [0, 0, d/2 - t/2]},
+                {s: [w, h, t], p: [0, 0, -d/2 + t/2]},
+                {s: [t, h, d], p: [-w/2 + t/2, 0, 0]},
+                {s: [t, h, d], p: [w/2 - t/2, 0, 0]}
             ];
-
             parts.forEach(p => {
                 const geo = new THREE.BoxGeometry(...p.s);
                 const mesh = new THREE.Mesh(geo, mat);
@@ -160,17 +180,25 @@
         }
 
         function setupUI() {
-            const controlsMap = {
-                'width': 'w', 'depth': 'd', 'height': 'h', 
-                'thickness': 't', 'lidRatio': 'ratio', 
-                'angle': 'angle', 'yOffset': 'yOff'
-            };
-            Object.keys(controlsMap).forEach(id => {
+            // ボックスパラメータの変更
+            const inputs = ['width', 'depth', 'height', 'thickness', 'angle', 'yOffset'];
+            inputs.forEach(id => {
                 document.getElementById(id).addEventListener('input', (e) => {
-                    params[controlsMap[id]] = parseFloat(e.target.value);
+                    const v = parseFloat(e.target.value);
+                    if(id === 'width') params.w = v;
+                    if(id === 'depth') params.d = v;
+                    if(id === 'height') params.h = v;
+                    if(id === 'thickness') params.t = v;
+                    if(id === 'angle') params.angle = v;
+                    if(id === 'yOffset') params.yOff = v;
                     createBox();
                     updateStats();
                 });
+            });
+
+            // マウス割り当ての変更
+            ['mouseLeft', 'mouseMiddle', 'mouseRight'].forEach(id => {
+                document.getElementById(id).addEventListener('change', updateMouseMapping);
             });
         }
 
