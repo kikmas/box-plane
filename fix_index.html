@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Box Designer - Final FIX</title>
+    <style>
+        /* CSS 統合 */
+        body { margin: 0; overflow: hidden; font-family: sans-serif; display: flex; background: #f0f0f0; }
+        #ui-panel { width: 340px; height: 100vh; background: #fff; border-right: 1px solid #333; padding: 20px; box-sizing: border-box; z-index: 10; overflow-y: auto; }
+        .control-group { margin-bottom: 15px; }
+        h2 { font-size: 1.1rem; border-bottom: 2px solid #333; padding-bottom: 8px; margin-top: 0; }
+        h3 { font-size: 0.9rem; margin: 20px 0 10px; color: #333; background: #eee; padding: 5px; }
+        label { display: block; font-size: 11px; margin-bottom: 5px; color: #555; font-weight: bold; }
+        input[type="range"], select { width: 100%; cursor: pointer; margin-bottom: 5px; }
+        #canvas-container { flex-grow: 1; height: 100vh; }
+        .info-card { background: #f8f8f8; padding: 10px; margin-bottom: 15px; border-radius: 4px; font-size: 12px; border: 1px solid #ddd; }
+        .info-val { font-family: monospace; font-weight: bold; float: right; }
+        hr { border: 0; border-top: 1px solid #ccc; margin: 20px 0; }
+    </style>
+</head>
+<body>
+    <div id="ui-panel">
+        <h2>Box Parameters</h2>
+        <div class="info-card">
+            <div>内寸(W) <span class="info-val" id="val-innerW">-</span></div>
+            <div>内寸(D) <span class="info-val" id="val-innerD">-</span></div>
+            <div>内寸(H) <span class="info-val" id="val-innerH">-</span></div>
+        </div>
+
+        <div class="control-group"><label>幅 (Width)</label><input type="range" id="width" min="50" max="500" value="150"></div>
+        <div class="control-group"><label>奥行 (Depth)</label><input type="range" id="depth" min="50" max="500" value="150"></div>
+        <div class="control-group"><label>全体の高さ (Total Height)</label><input type="range" id="height" min="20" max="400" value="100"></div>
+        <div class="control-group"><label>板厚 (Thickness)</label><input type="range" id="thickness" min="1" max="30" value="10"></div>
+        <div class="control-group"><label>蓋の比率 (Lid Ratio)</label><input type="range" id="lidRatio" min="0.1" max="0.9" step="0.01" value="0.5"></div>
+        
+        <hr>
+        <div class="control-group"><label>蓋の持ち上げ (Y Offset)</label><input type="range" id="yOffset" min="0" max="300" value="0"></div>
+        <div class="control-group"><label>開閉角度 (Open Angle)</label><input type="range" id="angle" min="0" max="180" value="45"></div>
+
+        <h3>Mouse Control Mapping</h3>
+        <div class="control-group">
+            <label>左ドラッグ (Default: Pan)</label>
+            <select id="mouseLeft">
+                <option value="PAN" selected>移動 (Pan)</option>
+                <option value="ROTATE">回転 (Rotate)</option>
+                <option value="NONE">なし</option>
+            </select>
+        </div>
+        <div class="control-group">
+            <label>中ドラッグ (Default: Rotate)</label>
+            <select id="mouseMiddle">
+                <option value="ROTATE" selected>回転 (Rotate)</option>
+                <option value="PAN">移動 (Pan)</option>
+                <option value="NONE">なし</option>
+            </select>
+        </div>
+        <div class="control-group">
+            <label>右ドラッグ (Default: Zoom)</label>
+            <select id="mouseRight">
+                <option value="ZOOM" selected>ズーム (Zoom)</option>
+                <option value="ROTATE">回転 (Rotate)</option>
+                <option value="PAN">移動 (Pan)</option>
+                <option value="NONE">なし</option>
+            </select>
+        </div>
+        <div class="control-group">
+            <label>ホイール回転 (Always Zoom)</label>
+            <select id="mouseWheel" disabled>
+                <option value="ZOOM" selected>ズーム固定</option>
+            </select>
+        </div>
+    </div>
+    <div id="canvas-container"></div>
+
+    <script async src="https://unpkg.com/es-module-shims@1.8.0/dist/es-module-shims.js"></script>
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+            "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+        }
+    }
+    </script>
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+        let scene, camera, renderer, controls;
+        let boxBottom, hingeGroup;
+        const params = { w: 150, d: 150, h: 100, t: 10, ratio: 0.5, angle: 45, yOff: 0 };
+
+        init();
+        animate();
+
+        function init() {
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0xf5f5f5);
+            const container = document.getElementById('canvas-container');
+            camera = new THREE.PerspectiveCamera(40, container.clientWidth / container.clientHeight, 1, 10000);
+            camera.position.set(300, 300, 300);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setPixelRatio(window.devicePixelRatio);
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            container.appendChild(renderer.domElement);
+
+            controls = new OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.enableZoom = true; 
+            updateMouseMapping(); 
+            
+            scene.add(new THREE.AmbientLight(0xffffff, 1.0));
+
+            // 薄いグレーのグリッド
+            const grid = new THREE.GridHelper(1000, 50, 0xdddddd, 0xeeeeee);
+            scene.add(grid);
+
+            createBox();
+            updateStats();
+            setupUI();
+            window.addEventListener('resize', onWindowResize);
+        }
+
+        function updateMouseMapping() {
+            const left = document.getElementById('mouseLeft').value;
+            const middle = document.getElementById('mouseMiddle').value;
+            const right = document.getElementById('mouseRight').value;
+
+            controls.mouseButtons = {
+                LEFT: THREE.MOUSE[left] === 'ZOOM' ? THREE.MOUSE.DOLLY : THREE.MOUSE[left],
+                MIDDLE: THREE.MOUSE[middle] === 'ZOOM' ? THREE.MOUSE.DOLLY : THREE.MOUSE[middle],
+                RIGHT: THREE.MOUSE[right] === 'ZOOM' ? THREE.MOUSE.DOLLY : THREE.MOUSE[right]
+            };
+            controls.enableZoom = true;
+        }
+
+        function createBox() {
+            if(boxBottom) scene.remove(boxBottom);
+            if(hingeGroup) scene.remove(hingeGroup);
+
+            const bH = params.h * (1 - params.ratio);
+            const lH = params.h * params.ratio;
+
+            boxBottom = createCleanFrameBox(params.w, params.d, bH, params.t);
+            boxBottom.position.y = bH / 2;
+            scene.add(boxBottom);
+
+            hingeGroup = new THREE.Group();
+            hingeGroup.position.set(0, bH + params.yOff, -params.d/2);
+
+            const boxLid = createCleanFrameBox(params.w, params.d, lH, params.t);
+            boxLid.rotation.x = Math.PI;
+            boxLid.position.set(0, lH/2, params.d/2);
+            
+            hingeGroup.add(boxLid);
+            hingeGroup.rotation.x = -params.angle * (Math.PI / 180);
+            scene.add(hingeGroup);
+        }
+
+        function createCleanFrameBox(w, d, h, t) {
+            const group = new THREE.Group();
+            const lineMat = new THREE.LineBasicMaterial({ color: 0x666666, transparent: true, opacity: 0.6 });
+
+            const parts = [
+                {s: [w, t, d], p: [0, -h/2 + t/2, 0]}, 
+                {s: [w, h, t], p: [0, 0, d/2 - t/2]},  
+                {s: [w, h, t], p: [0, 0, -d/2 + t/2]}, 
+                {s: [t, h, d], p: [-w/2 + t/2, 0, 0]}, 
+                {s: [t, h, d], p: [w/2 - t/2, 0, 0]}   
+            ];
+
+            parts.forEach(p => {
+                const geo = new THREE.BoxGeometry(...p.s);
+                const edges = new THREE.EdgesGeometry(geo);
+                const line = new THREE.LineSegments(edges, lineMat);
+                line.position.set(...p.p);
+                group.add(line);
+            });
+            return group;
+        }
+
+        function updateStats() {
+            const iw = Math.max(0, params.w - params.t * 2);
+            const id = Math.max(0, params.d - params.t * 2);
+            const ih = Math.max(0, params.h - params.t * 2);
+            document.getElementById('val-innerW').textContent = iw.toFixed(1) + " mm";
+            document.getElementById('val-innerD').textContent = id.toFixed(1) + " mm";
+            document.getElementById('val-innerH').textContent = ih.toFixed(1) + " mm";
+        }
+
+        function setupUI() {
+            const inputs = ['width', 'depth', 'height', 'thickness', 'lidRatio', 'angle', 'yOffset'];
+            inputs.forEach(id => {
+                const el = document.getElementById(id);
+                if(el) el.addEventListener('input', (e) => {
+                    const v = parseFloat(e.target.value);
+                    if(id === 'width') params.w = v;
+                    if(id === 'depth') params.d = v;
+                    if(id === 'height') params.h = v;
+                    if(id === 'thickness') params.t = v;
+                    if(id === 'lidRatio') params.ratio = v;
+                    if(id === 'angle') params.angle = v;
+                    if(id === 'yOffset') params.yOff = v;
+                    createBox();
+                    updateStats();
+                });
+            });
+
+            ['mouseLeft', 'mouseMiddle', 'mouseRight'].forEach(id => {
+                document.getElementById(id).addEventListener('change', updateMouseMapping);
+            });
+        }
+
+        function onWindowResize() {
+            const container = document.getElementById('canvas-container');
+            camera.aspect = container.clientWidth / container.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(container.clientWidth, container.clientHeight);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            if(controls) controls.update();
+            renderer.render(scene, camera);
+        }
+    </script>
+</body>
+</html>

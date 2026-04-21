@@ -3,35 +3,75 @@ body {
     overflow: hidden;
     font-family: sans-serif;
     display: flex;
-    background: #e0e0e0;
+    background: #f0f0f0;
 }
 
 #ui-panel {
-    width: 300px;
+    width: 340px;
     height: 100vh;
     background: #fff;
     border-right: 1px solid #333;
     padding: 20px;
     box-sizing: border-box;
     z-index: 10;
+    overflow-y: auto;
 }
 
 .control-group {
     margin-bottom: 15px;
 }
 
-label {
-    display: block;
-    font-size: 12px;
-    margin-bottom: 5px;
-    color: #666;
+h2 {
+    font-size: 1.1rem;
+    border-bottom: 2px solid #333;
+    padding-bottom: 8px;
+    margin-top: 0;
 }
 
-input[type="range"] {
+h3 {
+    font-size: 0.9rem;
+    margin: 20px 0 10px;
+    color: #333;
+    background: #eee;
+    padding: 5px;
+}
+
+label {
+    display: block;
+    font-size: 11px;
+    margin-bottom: 5px;
+    color: #555;
+    font-weight: bold;
+}
+
+input[type="range"], select {
     width: 100%;
+    cursor: pointer;
+    margin-bottom: 5px;
 }
 
 #canvas-container {
     flex-grow: 1;
     height: 100vh;
+}
+
+.info-card {
+    background: #f8f8f8;
+    padding: 10px;
+    margin-bottom: 15px;
+    border-radius: 4px;
+    font-size: 12px;
+    border: 1px solid #ddd;
+}
+
+.info-val {
+    font-family: monospace;
+    font-weight: bold;
+    float: right;
+}
+
+hr {
+    border: 0;
+    border-top: 1px solid #ccc;
+    margin: 20px 0;
 }
