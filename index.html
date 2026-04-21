@@ -3,59 +3,45 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>3D Box Designer - Pro</title>
+    <title>3D Box Designer - Precise Outer Edge Joint</title>
     <style>
-        body { margin: 0; overflow: hidden; font-family: 'Helvetica Neue', Arial, sans-serif; display: flex; background: #e0e0e0; }
-        #ui-panel { width: 300px; height: 100vh; background: #ffffff; border-right: 1px solid #333; padding: 20px; box-sizing: border-box; z-index: 10; overflow-y: auto; }
+        body { margin: 0; overflow: hidden; font-family: sans-serif; display: flex; background: #f0f0f0; }
+        #ui-panel { width: 320px; height: 100vh; background: #fff; border-right: 1px solid #333; padding: 20px; box-sizing: border-box; z-index: 10; overflow-y: auto; }
         .control-group { margin-bottom: 15px; }
         h2 { font-size: 1.1rem; border-bottom: 2px solid #333; padding-bottom: 8px; margin-top: 0; }
-        label { display: block; font-size: 11px; margin-bottom: 5px; color: #666; font-weight: bold; }
+        label { display: block; font-size: 11px; margin-bottom: 5px; color: #555; font-weight: bold; }
         input[type="range"] { width: 100%; cursor: pointer; }
-        #canvas-container { flex-grow: 1; height: 100vh; background: #f0f0f0; }
-        
-        /* 数値表示用スタイル */
-        .info-card { background: #f9f9f9; border: 1px solid #ccc; padding: 10px; margin-bottom: 20px; border-radius: 4px; }
-        .info-card p { margin: 4px 0; font-size: 12px; display: flex; justify-content: space-between; }
-        .info-val { font-family: monospace; font-weight: bold; color: #000; }
+        #canvas-container { flex-grow: 1; height: 100vh; }
+        .info-card { background: #eee; padding: 10px; margin-bottom: 15px; border-radius: 4px; font-size: 12px; }
+        .info-val { font-family: monospace; font-weight: bold; float: right; }
+        hr { border: 0; border-top: 1px solid #ccc; margin: 20px 0; }
     </style>
 </head>
 <body>
     <div id="ui-panel">
         <h2>Box Parameters</h2>
-        
         <div class="info-card">
-            <p>内寸(W) <span class="info-val" id="val-innerW">-</span> mm</p>
-            <p>内寸(D) <span class="info-val" id="val-innerD">-</span> mm</p>
-            <p>内寸(H) <span class="info-val" id="val-innerH">-</span> mm</p>
-            <p>実容積 <span class="info-val" id="val-vol">-</span> cm³</p>
+            <div>内寸(W) <span class="info-val" id="val-innerW">-</span></div>
+            <div>内寸(D) <span class="info-val" id="val-innerD">-</span></div>
+            <div>内寸(H) <span class="info-val" id="val-innerH">-</span></div>
         </div>
 
+        <div class="control-group"><label>幅 (Width)</label><input type="range" id="width" min="50" max="500" value="150"></div>
+        <div class="control-group"><label>奥行 (Depth)</label><input type="range" id="depth" min="50" max="500" value="150"></div>
+        <div class="control-group"><label>高さ (Height)</label><input type="range" id="height" min="20" max="400" value="100"></div>
+        <div class="control-group"><label>板厚 (Thickness)</label><input type="range" id="thickness" min="1" max="30" value="10"></div>
+        <div class="control-group"><label>蓋の比率 (Lid Ratio)</label><input type="range" id="lidRatio" min="0.1" max="0.9" step="0.01" value="0.5"></div>
+        
+        <hr>
         <div class="control-group">
-            <label>幅 (Width) mm</label>
-            <input type="range" id="width" min="50" max="500" value="150">
-        </div>
-        <div class="control-group">
-            <label>奥行 (Depth) mm</label>
-            <input type="range" id="depth" min="50" max="500" value="150">
-        </div>
-        <div class="control-group">
-            <label>高さ (Height) mm</label>
-            <input type="range" id="height" min="20" max="400" value="100">
-        </div>
-        <div class="control-group">
-            <label>板厚 (Thickness) mm</label>
-            <input type="range" id="thickness" min="1" max="30" value="5">
-        </div>
-        <div class="control-group">
-            <label>蓋の比率 (Lid Ratio)</label>
-            <input type="range" id="lidRatio" min="0.1" max="0.9" step="0.05" value="0.7">
+            <label>蓋の持ち上げ (Y Offset) [0で密着]</label>
+            <input type="range" id="yOffset" min="0" max="300" value="0">
         </div>
         <div class="control-group">
             <label>開閉角度 (Open Angle)</label>
             <input type="range" id="angle" min="0" max="180" value="45">
         </div>
     </div>
-
     <div id="canvas-container"></div>
 
     <script async src="https://unpkg.com/es-module-shims@1.8.0/dist/es-module-shims.js"></script>
@@ -67,46 +53,38 @@
         }
     }
     </script>
-
     <script type="module">
         import * as THREE from 'three';
         import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
         let scene, camera, renderer, controls;
-        let boxBottom, boxLid, hingeGroup;
-
-        const params = { w: 150, d: 150, h: 100, t: 5, ratio: 0.7, angle: 45 };
+        let boxBottom, hingeGroup;
+        const params = { w: 150, d: 150, h: 100, t: 10, ratio: 0.5, angle: 45, yOff: 0 };
 
         init();
         animate();
 
         function init() {
             scene = new THREE.Scene();
-            scene.background = new THREE.Color(0xf0f0f0);
-
+            scene.background = new THREE.Color(0xf5f5f5);
             const container = document.getElementById('canvas-container');
-            
-            // ★カメラ設定の修正: Near(0.01)を小さく、Far(10000)を大きく設定
-            camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.01, 10000);
-            camera.position.set(400, 400, 400);
+            camera = new THREE.PerspectiveCamera(40, container.clientWidth / container.clientHeight, 1, 10000);
+            camera.position.set(300, 300, 300);
 
             renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setPixelRatio(window.devicePixelRatio);
             renderer.setSize(container.clientWidth, container.clientHeight);
             container.appendChild(renderer.domElement);
 
             controls = new OrbitControls(camera, renderer.domElement);
             controls.enableDamping = true;
             
-            const light = new THREE.DirectionalLight(0xffffff, 1.2);
-            light.position.set(200, 500, 300);
-            scene.add(light, new THREE.AmbientLight(0x606060));
-
-            scene.add(new THREE.GridHelper(2000, 40));
+            scene.add(new THREE.AmbientLight(0xffffff, 1.0));
+            scene.add(new THREE.GridHelper(1000, 20));
 
             createBox();
             updateStats();
             setupUI();
-
             window.addEventListener('resize', onWindowResize);
         }
 
@@ -114,39 +92,61 @@
             if(boxBottom) scene.remove(boxBottom);
             if(hingeGroup) scene.remove(hingeGroup);
 
-            const mat = new THREE.MeshStandardMaterial({ color: 0x888888, side: THREE.DoubleSide, roughness: 0.4 });
+            const bH = params.h * (1 - params.ratio);
+            const lH = params.h * params.ratio;
 
-            const bottomH = params.h * (1 - params.ratio);
-            boxBottom = createHollowBox(params.w, params.d, bottomH, params.t, mat, false);
+            // --- 下箱（身） ---
+            boxBottom = createWireBox(params.w, params.d, bH, params.t);
+            // boxBottomの原点は中心なので、底面をY=0に合わせる場合は bH/2 オフセット
+            boxBottom.position.y = bH / 2;
             scene.add(boxBottom);
 
-            const lidH = params.h * params.ratio;
-            boxLid = createHollowBox(params.w, params.d, lidH, params.t, mat, true);
-            
+            // --- ヒンジグループ（回転軸） ---
             hingeGroup = new THREE.Group();
-            hingeGroup.position.set(0, bottomH, -params.d/2);
-            boxLid.position.set(0, lidH/2, params.d/2);
+            
+            // 回転軸を「背面パネルの【外面】上端エッジ」に設定
+            // Y: 下箱の高さ(bH) + オフセット(yOff)
+            // Z: 奥行の半分をマイナス（背面側）へ
+            hingeGroup.position.set(0, bH + params.yOff, -params.d/2);
+
+            // --- 上蓋 ---
+            const boxLid = createWireBox(params.w, params.d, lH, params.t);
+            
+            // 蓋を反転させ、蓋の「背面パネルの【外面】下端エッジ」をhingeGroupの原点に合わせる
+            boxLid.rotation.x = Math.PI;
+            // 蓋のローカル座標での中心から、高さの半分(lH/2)上げ、奥行の半分(d/2)手前に戻す
+            boxLid.position.set(0, lH/2, params.d/2);
             
             hingeGroup.add(boxLid);
+            // 回転（Fusion 360同様、マイナス値で外側へ開く）
             hingeGroup.rotation.x = -params.angle * (Math.PI / 180);
             scene.add(hingeGroup);
         }
 
-        function createHollowBox(w, d, h, t, mat, isLid) {
+        function createWireBox(w, d, h, t) {
             const group = new THREE.Group();
+            const mat = new THREE.MeshBasicMaterial({ 
+                color: 0x000000, 
+                wireframe: true,
+                transparent: true,
+                opacity: 0.5 
+            });
+
+            // 板厚を考慮した5面構造
             const parts = [
-                {size: [w, t, d], pos: [0, -h/2 + t/2, 0]},
-                {size: [w, h, t], pos: [0, 0, d/2 - t/2]},
-                {size: [w, h, t], pos: [0, 0, -d/2 + t/2]},
-                {size: [t, h, d], pos: [-w/2 + t/2, 0, 0]},
-                {size: [t, h, d], pos: [w/2 - t/2, 0, 0]}
+                {s: [w, t, d], p: [0, -h/2 + t/2, 0]}, // 底面板
+                {s: [w, h, t], p: [0, 0, d/2 - t/2]},  // 前面板
+                {s: [w, h, t], p: [0, 0, -d/2 + t/2]}, // 背面板
+                {s: [t, h, d], p: [-w/2 + t/2, 0, 0]}, // 左面板
+                {s: [t, h, d], p: [w/2 - t/2, 0, 0]}   // 右面板
             ];
+
             parts.forEach(p => {
-                const mesh = new THREE.Mesh(new THREE.BoxGeometry(...p.size), mat);
-                mesh.position.set(...p.pos);
+                const geo = new THREE.BoxGeometry(...p.s);
+                const mesh = new THREE.Mesh(geo, mat);
+                mesh.position.set(...p.p);
                 group.add(mesh);
             });
-            if(isLid) group.rotation.x = Math.PI;
             return group;
         }
 
@@ -154,30 +154,20 @@
             const iw = Math.max(0, params.w - params.t * 2);
             const id = Math.max(0, params.d - params.t * 2);
             const ih = Math.max(0, params.h - params.t * 2);
-            const vol = (iw * id * ih) / 1000;
-
-            document.getElementById('val-innerW').textContent = iw;
-            document.getElementById('val-innerD').textContent = id;
-            document.getElementById('val-innerH').textContent = ih;
-            document.getElementById('val-vol').textContent = vol.toFixed(1);
+            document.getElementById('val-innerW').textContent = iw.toFixed(1) + " mm";
+            document.getElementById('val-innerD').textContent = id.toFixed(1) + " mm";
+            document.getElementById('val-innerH').textContent = ih.toFixed(1) + " mm";
         }
 
         function setupUI() {
-            const ids = ['width', 'depth', 'height', 'thickness', 'lidRatio', 'angle'];
-            ids.forEach(id => {
+            const controlsMap = {
+                'width': 'w', 'depth': 'd', 'height': 'h', 
+                'thickness': 't', 'lidRatio': 'ratio', 
+                'angle': 'angle', 'yOffset': 'yOff'
+            };
+            Object.keys(controlsMap).forEach(id => {
                 document.getElementById(id).addEventListener('input', (e) => {
-                    const val = parseFloat(e.target.value);
-                    if(id === 'width') params.w = val;
-                    else if(id === 'depth') params.d = val;
-                    else if(id === 'height') params.h = val;
-                    else if(id === 'thickness') params.t = val;
-                    else if(id === 'lidRatio') params.ratio = val;
-                    else if(id === 'angle') {
-                        params.angle = val;
-                        hingeGroup.rotation.x = -val * (Math.PI / 180);
-                        updateStats();
-                        return;
-                    }
+                    params[controlsMap[id]] = parseFloat(e.target.value);
                     createBox();
                     updateStats();
                 });
@@ -193,7 +183,7 @@
 
         function animate() {
             requestAnimationFrame(animate);
-            controls.update();
+            if(controls) controls.update();
             renderer.render(scene, camera);
         }
     </script>
