@@ -2,42 +2,47 @@
 <html lang="ja">
 <head>
     <meta charset="UTF-8">
-    <title>Box Simulator</title>
+    <title>3D Box Designer</title>
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <script src="script.js"></script>
+    <div id="ui-panel">
+        <h2>Box Parameters</h2>
+        <div class="control-group">
+            <label>Width (W)</label>
+            <input type="range" id="width" min="50" max="300" value="150">
+        </div>
+        <div class="control-group">
+            <label>Depth (D)</label>
+            <input type="range" id="depth" min="50" max="300" value="150">
+        </div>
+        <div class="control-group">
+            <label>Height (H)</label>
+            <input type="range" id="height" min="20" max="200" value="100">
+        </div>
+        <div class="control-group">
+            <label>Thickness</label>
+            <input type="range" id="thickness" min="2" max="20" value="5">
+        </div>
+        <div class="control-group">
+            <label>Lid Ratio</label>
+            <input type="range" id="lidRatio" min="0.1" max="0.9" step="0.1" value="0.7">
+        </div>
+        <div class="control-group">
+            <label>Open Angle</label>
+            <input type="range" id="angle" min="0" max="150" value="0">
+        </div>
+    </div>
+    <div id="canvas-container"></div>
+
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+            "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+        }
+    }
+    </script>
+    <script type="module" src="script.js"></script>
 </body>
 </html>
-
-<main id="app">
-  <header>
-    <h1>Box Design Simulator</h1>
-  </header>
-
-  <section class="editor-container">
-    <aside class="controls">
-      <div class="input-group">
-        <label>幅 (Width) mm</label>
-        <input type="number" id="width" value="100">
-      </div>
-      <div class="input-group">
-        <label>奥行 (Depth) mm</label>
-        <input type="number" id="depth" value="100">
-      </div>
-      <div class="input-group">
-        <label>高さ (Height) mm</label>
-        <input type="number" id="height" value="50">
-      </div>
-    </aside>
-
-    <figure class="preview-window">
-      <div id="canvas-container"></div>
-    </figure>
-  </section>
-
-  <footer class="stats">
-    <p>表面積: <span id="area-val">0</span> mm²</p>
-    <p>容量: <span id="volume-val">0</span> cm³</p>
-  </footer>
-</main>

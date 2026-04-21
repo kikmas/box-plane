@@ -1,35 +1,37 @@
-:root {
-  --border-color: #333;
-  --bg-color: #f4f4f4;
-  --accent-color: #007bff;
-}
-
 body {
-  font-family: 'Inter', 'Helvetica Neue', sans-serif;
-  background: var(--bg-color);
-  color: var(--border-color);
-  margin: 0;
-  display: flex;
-  justify-content: center;
+    margin: 0;
+    overflow: hidden;
+    font-family: sans-serif;
+    display: flex;
+    background: #e0e0e0;
 }
 
-.editor-container {
-  display: grid;
-  grid-template-columns: 250px 1fr;
-  gap: 1px;
-  background: var(--border-color); /* 境界線を背景色で表現 */
-  border: 1px solid var(--border-color);
+#ui-panel {
+    width: 300px;
+    height: 100vh;
+    background: #fff;
+    border-right: 1px solid #333;
+    padding: 20px;
+    box-sizing: border-box;
+    z-index: 10;
 }
 
-.controls, .preview-window {
-  background: white;
-  padding: 20px;
+.control-group {
+    margin-bottom: 15px;
 }
 
-/* モノトーン基調にアクセントを一点だけ置く */
-input[type="number"] {
-  border: 1px solid #ccc;
-  padding: 8px;
-  width: 100%;
-  font-size: 1rem;
+label {
+    display: block;
+    font-size: 12px;
+    margin-bottom: 5px;
+    color: #666;
+}
+
+input[type="range"] {
+    width: 100%;
+}
+
+#canvas-container {
+    flex-grow: 1;
+    height: 100vh;
 }
