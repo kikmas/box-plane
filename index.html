@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>3D Box Designer - Custom Mouse Controls</title>
+    <title>3D Box Designer - Custom Grid & Controls</title>
     <style>
         body { margin: 0; overflow: hidden; font-family: sans-serif; display: flex; background: #f0f0f0; }
         #ui-panel { width: 340px; height: 100vh; background: #fff; border-right: 1px solid #333; padding: 20px; box-sizing: border-box; z-index: 10; overflow-y: auto; }
@@ -29,8 +29,9 @@
 
         <div class="control-group"><label>幅 (Width)</label><input type="range" id="width" min="50" max="500" value="150"></div>
         <div class="control-group"><label>奥行 (Depth)</label><input type="range" id="depth" min="50" max="500" value="150"></div>
-        <div class="control-group"><label>高さ (Height)</label><input type="range" id="height" min="20" max="400" value="100"></div>
+        <div class="control-group"><label>全体の高さ (Total Height)</label><input type="range" id="height" min="20" max="400" value="100"></div>
         <div class="control-group"><label>板厚 (Thickness)</label><input type="range" id="thickness" min="1" max="30" value="10"></div>
+        <div class="control-group"><label>蓋の比率 (Lid Ratio)</label><input type="range" id="lidRatio" min="0.1" max="0.9" step="0.01" value="0.5"></div>
         
         <hr>
         <div class="control-group"><label>蓋の持ち上げ (Y Offset)</label><input type="range" id="yOffset" min="0" max="300" value="0"></div>
@@ -38,28 +39,34 @@
 
         <h3>Mouse Control Mapping</h3>
         <div class="control-group">
-            <label>左ドラッグ (Left Click)</label>
+            <label>左ドラッグ (Default: Pan)</label>
             <select id="mouseLeft">
+                <option value="PAN" selected>移動 (Pan)</option>
+                <option value="ROTATE">回転 (Rotate)</option>
+                <option value="NONE">なし</option>
+            </select>
+        </div>
+        <div class="control-group">
+            <label>中ドラッグ (Default: Rotate)</label>
+            <select id="mouseMiddle">
                 <option value="ROTATE" selected>回転 (Rotate)</option>
                 <option value="PAN">移動 (Pan)</option>
                 <option value="NONE">なし</option>
             </select>
         </div>
         <div class="control-group">
-            <label>中ドラッグ (Middle Click / Wheel)</label>
-            <select id="mouseMiddle">
+            <label>右ドラッグ (Default: Zoom)</label>
+            <select id="mouseRight">
+                <option value="ZOOM" selected>ズーム (Zoom)</option>
                 <option value="ROTATE">回転 (Rotate)</option>
-                <option value="PAN" selected>移動 (Pan)</option>
+                <option value="PAN">移動 (Pan)</option>
                 <option value="NONE">なし</option>
             </select>
         </div>
         <div class="control-group">
-            <label>右ドラッグ (Right Click)</label>
-            <select id="mouseRight">
-                <option value="ROTATE">回転 (Rotate)</option>
-                <option value="PAN">移動 (Pan)</option>
-                <option value="ZOOM" selected>ズーム (Zoom)</option>
-                <option value="NONE">なし</option>
+            <label>ホイール回転 (Always Zoom)</label>
+            <select id="mouseWheel" disabled>
+                <option value="ZOOM" selected>ズーム固定</option>
             </select>
         </div>
     </div>
@@ -97,13 +104,17 @@
             renderer.setSize(container.clientWidth, container.clientHeight);
             container.appendChild(renderer.domElement);
 
-            // コントロールの初期化
+            // OrbitControlsの設定
             controls = new OrbitControls(camera, renderer.domElement);
             controls.enableDamping = true;
-            updateMouseMapping(); // 初期のマウス割り当て適用
+            controls.enableZoom = true; // ホイールズームを有効化
+            updateMouseMapping(); 
             
             scene.add(new THREE.AmbientLight(0xffffff, 1.0));
-            scene.add(new THREE.GridHelper(1000, 20));
+
+            // グリッドの色を薄いグレーに変更
+            const grid = new THREE.GridHelper(1000, 50, 0xdddddd, 0xeeeeee);
+            scene.add(grid);
 
             createBox();
             updateStats();
@@ -116,13 +127,15 @@
             const middle = document.getElementById('mouseMiddle').value;
             const right = document.getElementById('mouseRight').value;
 
-            // OrbitControlsのmouseButtons設定
-            // THREE.MOUSE.ROTATE / PAN / DOLLY (ZOOM)
+            // マウスボタンの割り当て
             controls.mouseButtons = {
-                LEFT: THREE.MOUSE[left] === undefined ? null : THREE.MOUSE[left === 'ZOOM' ? 'DOLLY' : left],
-                MIDDLE: THREE.MOUSE[middle] === undefined ? null : THREE.MOUSE[middle === 'ZOOM' ? 'DOLLY' : middle],
-                RIGHT: THREE.MOUSE[right] === undefined ? null : THREE.MOUSE[right === 'ZOOM' ? 'DOLLY' : right]
+                LEFT: THREE.MOUSE[left] === 'ZOOM' ? THREE.MOUSE.DOLLY : THREE.MOUSE[left],
+                MIDDLE: THREE.MOUSE[middle] === 'ZOOM' ? THREE.MOUSE.DOLLY : THREE.MOUSE[middle],
+                RIGHT: THREE.MOUSE[right] === 'ZOOM' ? THREE.MOUSE.DOLLY : THREE.MOUSE[right]
             };
+            
+            // ズーム設定の明示的な確認
+            controls.enableZoom = true;
         }
 
         function createBox() {
@@ -132,40 +145,40 @@
             const bH = params.h * (1 - params.ratio);
             const lH = params.h * params.ratio;
 
-            boxBottom = createWireBox(params.w, params.d, bH, params.t);
+            boxBottom = createCleanFrameBox(params.w, params.d, bH, params.t);
             boxBottom.position.y = bH / 2;
             scene.add(boxBottom);
 
             hingeGroup = new THREE.Group();
-            // 背面パネルの【外面】上端エッジに軸を配置
             hingeGroup.position.set(0, bH + params.yOff, -params.d/2);
 
-            const boxLid = createWireBox(params.w, params.d, lH, params.t);
+            const boxLid = createCleanFrameBox(params.w, params.d, lH, params.t);
             boxLid.rotation.x = Math.PI;
-            boxLid.position.set(0, lH/2, params.d/2); // 外面エッジが(0,0,0)に重なるオフセット
+            boxLid.position.set(0, lH/2, params.d/2);
             
             hingeGroup.add(boxLid);
             hingeGroup.rotation.x = -params.angle * (Math.PI / 180);
             scene.add(hingeGroup);
         }
 
-        function createWireBox(w, d, h, t) {
+        function createCleanFrameBox(w, d, h, t) {
             const group = new THREE.Group();
-            const mat = new THREE.MeshBasicMaterial({ 
-                color: 0x000000, wireframe: true, transparent: true, opacity: 0.5 
-            });
+            const lineMat = new THREE.LineBasicMaterial({ color: 0x666666, transparent: true, opacity: 0.6 });
+
             const parts = [
-                {s: [w, t, d], p: [0, -h/2 + t/2, 0]},
-                {s: [w, h, t], p: [0, 0, d/2 - t/2]},
-                {s: [w, h, t], p: [0, 0, -d/2 + t/2]},
-                {s: [t, h, d], p: [-w/2 + t/2, 0, 0]},
-                {s: [t, h, d], p: [w/2 - t/2, 0, 0]}
+                {s: [w, t, d], p: [0, -h/2 + t/2, 0]}, 
+                {s: [w, h, t], p: [0, 0, d/2 - t/2]},  
+                {s: [w, h, t], p: [0, 0, -d/2 + t/2]}, 
+                {s: [t, h, d], p: [-w/2 + t/2, 0, 0]}, 
+                {s: [t, h, d], p: [w/2 - t/2, 0, 0]}   
             ];
+
             parts.forEach(p => {
                 const geo = new THREE.BoxGeometry(...p.s);
-                const mesh = new THREE.Mesh(geo, mat);
-                mesh.position.set(...p.p);
-                group.add(mesh);
+                const edges = new THREE.EdgesGeometry(geo);
+                const line = new THREE.LineSegments(edges, lineMat);
+                line.position.set(...p.p);
+                group.add(line);
             });
             return group;
         }
@@ -180,8 +193,7 @@
         }
 
         function setupUI() {
-            // ボックスパラメータの変更
-            const inputs = ['width', 'depth', 'height', 'thickness', 'angle', 'yOffset'];
+            const inputs = ['width', 'depth', 'height', 'thickness', 'lidRatio', 'angle', 'yOffset'];
             inputs.forEach(id => {
                 document.getElementById(id).addEventListener('input', (e) => {
                     const v = parseFloat(e.target.value);
@@ -189,6 +201,7 @@
                     if(id === 'depth') params.d = v;
                     if(id === 'height') params.h = v;
                     if(id === 'thickness') params.t = v;
+                    if(id === 'lidRatio') params.ratio = v;
                     if(id === 'angle') params.angle = v;
                     if(id === 'yOffset') params.yOff = v;
                     createBox();
@@ -196,7 +209,6 @@
                 });
             });
 
-            // マウス割り当ての変更
             ['mouseLeft', 'mouseMiddle', 'mouseRight'].forEach(id => {
                 document.getElementById(id).addEventListener('change', updateMouseMapping);
             });
